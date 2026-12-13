@@ -1,0 +1,2 @@
+matched_seasons,bad_harvest_threshold_yield,bad_harvest_years,payout_years,bad_harvest_without_payout,miss_rate_among_bad_harvests,payout_without_bad_harvest,false_alarm_rate_among_payouts
+25,0.13,6,6,3,0.5,3,0.5
