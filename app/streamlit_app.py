@@ -181,7 +181,7 @@ with st.expander("Model assumptions & limitations"):
     st.markdown("""
     - Uses 44 historical seasons (1981–2024) of district-average Kharif rainfall.
     - Fits a gamma distribution with location fixed at zero; normal pricing is shown as a sensitivity check.
-    - Monte Carlo pricing assumes the fitted rainfall distribution remains unchanged and simulated seasons are independent.
+    - Model-based pricing assumes the fitted rainfall distribution remains unchanged. The analytical expectation does not model temporal dependence between seasons.
     - The premium loading is illustrative and does not model actual expenses, capital, taxes, or reinsurance.
     - There are no farm-level rainfall observations, so district rainfall may not match an individual farmer’s experience.
     - Trigger and exit percentiles are selected from this same historical record; the backtest is not out-of-sample.

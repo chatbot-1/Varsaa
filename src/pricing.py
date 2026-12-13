@@ -25,8 +25,8 @@ def price_policy_designs(rainfall_mm, designs, gamma_shape: float,
     if (not np.isfinite(gamma_shape) or not np.isfinite(gamma_scale)
             or gamma_shape <= 0 or gamma_scale <= 0):
         raise ValueError("Gamma shape and scale must be finite and positive.")
-    if (not np.isfinite(insured_limit) or insured_limit < 0):
-        raise ValueError("Insured limit must be finite and non-negative.")
+    if not np.isfinite(insured_limit) or insured_limit <= 0:
+        raise ValueError("Insured limit must be finite and greater than zero for pricing.")
     if not np.isfinite(loading) or loading < 0:
         raise ValueError("Loading must be finite and non-negative.")
     if (not isinstance(n_simulations, (int, np.integer))
@@ -43,6 +43,8 @@ def price_policy_designs(rainfall_mm, designs, gamma_shape: float,
         exit_ = float(policy["exit_mm"])
         if not np.isfinite(trigger) or not np.isfinite(exit_) or trigger <= exit_:
             raise ValueError("Each policy needs finite rainfall levels with trigger above exit.")
+        if trigger < 0 or exit_ < 0:
+            raise ValueError("Policy rainfall thresholds cannot be negative.")
         historical = calculate_payout(values, trigger, exit_, insured_limit)
         simulated = calculate_payout(simulated_rainfall, trigger, exit_, insured_limit)
         historical_pure = float(np.mean(historical))
@@ -81,7 +83,7 @@ def bootstrap_gamma_expected_payout(rainfall_mm, trigger_mm: float, exit_mm: flo
         raise ValueError("At least three positive, finite seasons are required.")
     if (not np.isfinite(trigger_mm) or not np.isfinite(exit_mm)
             or not np.isfinite(insured_limit) or trigger_mm <= exit_mm
-            or insured_limit < 0 or not isinstance(n_bootstrap, (int, np.integer))
+            or insured_limit <= 0 or not isinstance(n_bootstrap, (int, np.integer))
             or not np.isfinite(n_bootstrap) or n_bootstrap < 1):
         raise ValueError("Invalid policy levels, limit, or bootstrap count.")
 
