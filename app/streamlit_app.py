@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 
 from src.helpers import fit_rainfall_distributions
 from src.payout import calculate_payout
-from src.pricing import gamma_expected_payout
+from src.pricing import gamma_expected_payout, normal_expected_payout
 
 st.set_page_config(page_title="Varsaa | Rainfall Index Insurance", layout="wide")
 st.markdown("""
@@ -73,14 +73,14 @@ gamma = fits["gamma"]
 st.sidebar.markdown("### Policy controls")
 st.sidebar.caption("Adjust the contract assumptions. The rainfall levels update from the historical distribution.")
 st.sidebar.markdown("**Payout curve**")
-trigger_percentile = st.sidebar.slider("Trigger percentile", 5, 40, 17, 1, help="Rainfall below this level starts a payout.")
-exit_percentile = st.sidebar.slider("Exit percentile", 1, 15, 5, 1, help="At or below this rainfall level, the policy pays the full limit.")
+trigger_percentile = st.sidebar.slider("Trigger percentile (p)", 5.0, 40.0, 17.5, 0.5, format="%.1f", help="Rainfall below this level starts a payout.")
+exit_percentile = st.sidebar.slider("Exit percentile (p)", 1.0, 15.0, 5.0, 0.5, format="%.1f", help="At or below this rainfall level, the policy pays the full limit.")
 if exit_percentile >= trigger_percentile:
     st.sidebar.error("Exit percentile must be lower than trigger percentile.")
     st.stop()
 st.sidebar.markdown("**Coverage and pricing**")
 insured_limit = st.sidebar.slider("Insured limit", min_value=100, max_value=5000, value=1000, step=100, help="Maximum payout per insured unit.")
-loading = st.sidebar.slider("Premium loading", min_value=0, max_value=75, value=28, step=1, format="%d%%", help="Added to expected payout to form the illustrative gross premium.") / 100
+loading = st.sidebar.slider("Premium loading", min_value=0.0, max_value=75.0, value=27.5, step=2.5, format="%.1f%%", help="Added to expected payout to form the illustrative gross premium.") / 100
 
 trigger_mm = float(rainfall.quantile(trigger_percentile / 100))
 exit_mm = float(rainfall.quantile(exit_percentile / 100))
@@ -88,6 +88,9 @@ historical_payouts = calculate_payout(rainfall, trigger_mm, exit_mm, insured_lim
 historical_pure = float(np.mean(historical_payouts))
 expected_payout = gamma_expected_payout(
     gamma["shape"], gamma["scale"], trigger_mm, exit_mm, insured_limit
+)
+normal_expected = normal_expected_payout(
+    fits["normal"]["mean"], fits["normal"]["sd"], trigger_mm, exit_mm, insured_limit
 )
 premium = expected_payout * (1 + loading)
 probability_any = float(stats.gamma.cdf(
@@ -106,14 +109,16 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-k1, k2, k3, k4 = st.columns(4)
-k1.metric("Probability of any payout", f"{probability_any:.1%}")
-k2.metric("Expected payout (gamma)", f"{expected_payout:,.2f}")
-k3.metric("Illustrative gross premium", f"{premium:,.2f}")
-k4.metric("Model loss ratio", f"{loss_ratio:.1%}")
+k1, k2, k3, k4, k5 = st.columns(5)
+k1.metric("Historical expected payout", f"{historical_pure:,.2f}", delta=f"{historical_pure - expected_payout:+,.2f} vs gamma")
+k2.metric("Gamma expected payout", f"{expected_payout:,.2f}", delta=f"{probability_any:.1%} chance of payout")
+k3.metric("Normal expected payout", f"{normal_expected:,.2f}", delta=f"{normal_expected - expected_payout:+,.2f} vs gamma")
+k4.metric("Gross premium · gamma", f"{premium:,.2f}", delta=f"{loading:.1%} loading")
+k5.metric("Model loss ratio", f"{loss_ratio:.1%}")
 st.markdown(
-    f'<p class="small-note">Historical average payout: <b>{historical_pure:,.2f}</b> per season '
-    f'&nbsp;·&nbsp; Gamma probability of a full payout: <b>{probability_full:.1%}</b></p>',
+    f'<p class="small-note">All amounts are per selected insured limit of <b>{insured_limit:,.0f}</b> '
+    f'&nbsp;·&nbsp; Gamma probability of a full payout: <b>{probability_full:.1%}</b> '
+    f'&nbsp;·&nbsp; Normal fit assigns <b>{stats.norm.cdf(0, loc=fits["normal"]["mean"], scale=fits["normal"]["sd"]):.2%}</b> probability to physically impossible negative rainfall.</p>',
     unsafe_allow_html=True,
 )
 
@@ -171,6 +176,16 @@ with st.expander("Historical season table"):
     st.dataframe(table.rename(columns={
         "year": "Year", "rainfall_mean_mm": "Seasonal rainfall (mm)", "payout": "Payout"
     }), width="stretch", hide_index=True)
+
+with st.expander("Model assumptions & limitations"):
+    st.markdown("""
+    - Uses 44 historical seasons (1981–2024) of district-average Kharif rainfall.
+    - Fits a gamma distribution with location fixed at zero; normal pricing is shown as a sensitivity check.
+    - Monte Carlo pricing assumes the fitted rainfall distribution remains unchanged and simulated seasons are independent.
+    - The premium loading is illustrative and does not model actual expenses, capital, taxes, or reinsurance.
+    - There are no farm-level rainfall observations, so district rainfall may not match an individual farmer’s experience.
+    - Trigger and exit percentiles are selected from this same historical record; the backtest is not out-of-sample.
+    """)
 
 st.markdown("""
 <div class="small-note" style="padding:1rem 0 .3rem; border-top:1px solid #e3eae4; margin-top:1rem">

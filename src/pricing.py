@@ -20,11 +20,17 @@ def price_policy_designs(rainfall_mm, designs, gamma_shape: float,
     pure expected payout.
     """
     values = np.asarray(rainfall_mm, dtype=float)
-    if values.size == 0 or np.any(~np.isfinite(values)):
+    if values.size == 0 or np.any(~np.isfinite(values)) or np.any(values < 0):
         raise ValueError("Historical rainfall must contain finite observations.")
-    if loading < 0 or not np.isfinite(loading):
+    if (not np.isfinite(gamma_shape) or not np.isfinite(gamma_scale)
+            or gamma_shape <= 0 or gamma_scale <= 0):
+        raise ValueError("Gamma shape and scale must be finite and positive.")
+    if (not np.isfinite(insured_limit) or insured_limit < 0):
+        raise ValueError("Insured limit must be finite and non-negative.")
+    if not np.isfinite(loading) or loading < 0:
         raise ValueError("Loading must be finite and non-negative.")
-    if n_simulations < 1:
+    if (not isinstance(n_simulations, (int, np.integer))
+            or not np.isfinite(n_simulations) or n_simulations < 1):
         raise ValueError("n_simulations must be positive.")
 
     rng = np.random.default_rng(seed)
@@ -35,6 +41,8 @@ def price_policy_designs(rainfall_mm, designs, gamma_shape: float,
     for policy in designs:
         trigger = float(policy["trigger_mm"])
         exit_ = float(policy["exit_mm"])
+        if not np.isfinite(trigger) or not np.isfinite(exit_) or trigger <= exit_:
+            raise ValueError("Each policy needs finite rainfall levels with trigger above exit.")
         historical = calculate_payout(values, trigger, exit_, insured_limit)
         simulated = calculate_payout(simulated_rainfall, trigger, exit_, insured_limit)
         historical_pure = float(np.mean(historical))
@@ -68,10 +76,13 @@ def bootstrap_gamma_expected_payout(rainfall_mm, trigger_mm: float, exit_mm: flo
     is integrated from the fitted gamma CDF (rather than adding Monte Carlo noise).
     """
     values = np.asarray(rainfall_mm, dtype=float)
-    values = values[np.isfinite(values)]
-    if values.size < 3 or np.any(values <= 0):
+    if (values.size < 3 or np.any(~np.isfinite(values))
+            or np.any(values <= 0)):
         raise ValueError("At least three positive, finite seasons are required.")
-    if trigger_mm <= exit_mm or insured_limit < 0 or n_bootstrap < 1:
+    if (not np.isfinite(trigger_mm) or not np.isfinite(exit_mm)
+            or not np.isfinite(insured_limit) or trigger_mm <= exit_mm
+            or insured_limit < 0 or not isinstance(n_bootstrap, (int, np.integer))
+            or not np.isfinite(n_bootstrap) or n_bootstrap < 1):
         raise ValueError("Invalid policy levels, limit, or bootstrap count.")
 
     rng = np.random.default_rng(seed)
@@ -95,7 +106,9 @@ def bootstrap_gamma_expected_payout(rainfall_mm, trigger_mm: float, exit_mm: flo
 def gamma_expected_payout(shape: float, scale: float, trigger_mm: float,
                           exit_mm: float, insured_limit: float = 1000.0) -> float:
     """Integrate the linear payout under a zero-origin gamma distribution."""
-    if shape <= 0 or scale <= 0 or trigger_mm <= exit_mm or insured_limit < 0:
+    inputs = np.asarray([shape, scale, trigger_mm, exit_mm, insured_limit], dtype=float)
+    if (np.any(~np.isfinite(inputs)) or shape <= 0 or scale <= 0
+            or trigger_mm <= exit_mm or exit_mm < 0 or insured_limit < 0):
         raise ValueError("Invalid gamma parameters or policy terms.")
     f_exit = stats.gamma.cdf(exit_mm, shape, loc=0, scale=scale)
     f_trigger = stats.gamma.cdf(trigger_mm, shape, loc=0, scale=scale)
@@ -103,6 +116,31 @@ def gamma_expected_payout(shape: float, scale: float, trigger_mm: float,
         stats.gamma.cdf(trigger_mm, shape + 1, loc=0, scale=scale)
         - stats.gamma.cdf(exit_mm, shape + 1, loc=0, scale=scale)
     )
+    fraction = f_exit + (
+        trigger_mm * (f_trigger - f_exit) - first_moment_between
+    ) / (trigger_mm - exit_mm)
+    return float(insured_limit * fraction)
+
+
+def normal_expected_payout(mean: float, sd: float, trigger_mm: float,
+                           exit_mm: float, insured_limit: float = 1000.0) -> float:
+    """Integrate the payout under a fitted normal rainfall distribution.
+
+    Negative normal draws, though physically impossible, fall in the full-
+    payout region and are capped by the policy rule. This benchmark behavior
+    is exposed so model sensitivity can be compared consistently.
+    """
+    inputs = np.asarray([mean, sd, trigger_mm, exit_mm, insured_limit], dtype=float)
+    if (np.any(~np.isfinite(inputs)) or sd <= 0 or trigger_mm <= exit_mm
+            or exit_mm < 0 or insured_limit < 0):
+        raise ValueError("Invalid normal parameters or policy terms.")
+    f_exit = stats.norm.cdf(exit_mm, loc=mean, scale=sd)
+    f_trigger = stats.norm.cdf(trigger_mm, loc=mean, scale=sd)
+    z_exit = (exit_mm - mean) / sd
+    z_trigger = (trigger_mm - mean) / sd
+    phi_exit = stats.norm.pdf(z_exit)
+    phi_trigger = stats.norm.pdf(z_trigger)
+    first_moment_between = mean * (f_trigger - f_exit) + sd * (phi_exit - phi_trigger)
     fraction = f_exit + (
         trigger_mm * (f_trigger - f_exit) - first_moment_between
     ) / (trigger_mm - exit_mm)
