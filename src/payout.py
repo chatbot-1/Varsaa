@@ -18,6 +18,8 @@ def calculate_payout(rainfall_mm, trigger_mm: float, exit_mm: float,
         raise ValueError("Trigger and exit must be finite rainfall amounts.")
     if trigger_mm <= exit_mm:
         raise ValueError("Trigger rainfall must be greater than exit rainfall.")
+    if trigger_mm < 0 or exit_mm < 0:
+        raise ValueError("Rainfall thresholds cannot be negative.")
     if not np.isfinite(insured_limit) or insured_limit < 0:
         raise ValueError("Insured limit must be a finite, non-negative amount.")
 

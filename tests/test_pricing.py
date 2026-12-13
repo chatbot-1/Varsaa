@@ -46,6 +46,11 @@ def test_bootstrap_is_reproducible_and_returns_requested_count():
         lambda: normal_expected_payout(1, 0, 5, 2),
         lambda: bootstrap_gamma_expected_payout([1, 2, np.nan], 3, 1, n_bootstrap=2),
         lambda: price_policy_designs([1, 2, 3], [], np.nan, 1),
+        lambda: price_policy_designs([1, 2, 3], [], 2, 1, insured_limit=0),
+        lambda: price_policy_designs(
+            [1, 2, 3], [{"design": "negative", "trigger_mm": 5, "exit_mm": -1}], 2, 1
+        ),
+        lambda: bootstrap_gamma_expected_payout([1, 2, 3], 3, 1, insured_limit=0, n_bootstrap=2),
     ],
 )
 def test_pricing_functions_reject_nonfinite_or_invalid_inputs(call):

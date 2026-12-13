@@ -28,6 +28,8 @@ def test_zero_limit_always_pays_zero():
         {"trigger_mm": np.nan, "exit_mm": 400},
         {"trigger_mm": 600, "exit_mm": np.inf},
         {"trigger_mm": 600, "exit_mm": 400, "insured_limit": np.nan},
+        {"trigger_mm": 0, "exit_mm": -10},
+        {"trigger_mm": -1, "exit_mm": -2},
     ],
 )
 def test_rejects_invalid_policy_terms(kwargs):
