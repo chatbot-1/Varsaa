@@ -24,6 +24,8 @@ def calculate_payout(rainfall_mm, trigger_mm: float, exit_mm: float,
     rainfall = np.asarray(rainfall_mm, dtype=float)
     if np.any(~np.isfinite(rainfall)):
         raise ValueError("Rainfall values must be finite; missing values are not payouts.")
+    if np.any(rainfall < 0):
+        raise ValueError("Rainfall amounts cannot be negative.")
 
     payout = insured_limit * (trigger_mm - rainfall) / (trigger_mm - exit_mm)
     payout = np.clip(payout, 0.0, insured_limit)

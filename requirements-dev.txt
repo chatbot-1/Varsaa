@@ -1,0 +1,10 @@
+# Complete environment for running notebooks and automated tests.
+-r requirements.txt
+ipykernel>=6.29
+jupyter>=1.0
+lxml>=5.0
+pymannkendall>=1.4.3
+pytest>=8.0
+requests>=2.31
+seaborn>=0.13
+statsmodels>=0.14

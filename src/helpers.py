@@ -14,9 +14,10 @@ def fit_rainfall_distributions(rainfall_mm: pd.Series | np.ndarray) -> dict:
     and the project brief. Returns fitted parameters and AIC values.
     """
     values = np.asarray(rainfall_mm, dtype=float)
-    values = values[np.isfinite(values)]
     if values.size < 3:
         raise ValueError("At least three finite rainfall observations are required.")
+    if np.any(~np.isfinite(values)):
+        raise ValueError("Rainfall observations must be finite; resolve missing values before fitting.")
     if np.any(values <= 0):
         raise ValueError("Seasonal rainfall totals must be strictly positive for this fit.")
 
@@ -53,6 +54,8 @@ def distribution_fit_table(fits: dict) -> pd.DataFrame:
 def below_threshold_probabilities(fits: dict, thresholds_mm) -> pd.DataFrame:
     """Calculate model probabilities of seasonal rainfall below each threshold."""
     thresholds = np.asarray(thresholds_mm, dtype=float)
+    if np.any(~np.isfinite(thresholds)):
+        raise ValueError("Rainfall thresholds must be finite.")
     gamma = fits["gamma"]
     normal = fits["normal"]
     return pd.DataFrame({
