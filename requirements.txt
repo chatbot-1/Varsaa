@@ -121,3 +121,5 @@ websocket-client==1.9.2
 websockets==17.4
 widgetsnbextension==4.0.16
 wrapt==2.6.0.dev1
+lxml==6.2.1
+pymannkendall==1.4.3
